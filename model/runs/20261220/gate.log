@@ -1,0 +1,15 @@
+11:51:43 inizio
+11:51:43 dati pronti
+3,5G	data/tok512
+# gate QL-LLM, scritto il 20 dic 2026 (vedi modello/GATE.md) - generato, uguale per i quattro giri
+tokens per iteration will be: 16,384
+>>> QL-LLM quantizza: 28 matrici ternarie, embedding a 4 bit
+200 | loss 4.2435 | lr 6.000000e-04 | 6.56ms | mfu 1.38%
+11:51:55 prova di velocita' finita
+11:51:55 avviato gate_b3_f32 pid 386402
+11:51:55 avviato gate_b3_tern pid 386404
+11:57:07 finita la coppia b3_f32 b3_tern
+11:57:07 avviato gate_e_f32 pid 387528
+11:57:07 avviato gate_e_tern pid 387530
+12:02:57 finita la coppia e_f32 e_tern
+12:02:57 fine

@@ -1,0 +1,17 @@
+steps 40 frames 8961
+150 155 159 161 173 177 179 183 187 189 194 197 199 203 208 209
+214 216 219 224 228 229 232 237 240 244 245 251 254 256 260 263
+265 271 273 276 281 283 287 290 
+profile (frames over all steps, total 8929)
+embedding+RoPE 108
+norms+quant 1040
+t4 tables 701
+t4 products 1098
+RoPE+KV+q 297
+scores+softmax 717
+sum of V 2366
+scales+SiLU 1020
+classifier tables 45
+classifier 518
+logits 720
+sampling 299

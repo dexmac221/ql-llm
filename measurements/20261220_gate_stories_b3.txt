@@ -1,0 +1,66 @@
+######## b3_tern
+Overriding: checkpoint = out/gate_b3_tern/ckpt.pt
+Overriding: start = Once upon a time
+Overriding: num_samples = 10
+Overriding: max_new_tokens = 123
+Overriding: device = cpu
+Once upon a time, there was a duck in the big cloud. The sond money dress of perfect and block.
+One day, Freddye had a great day in the forest that the candle could swim and the trains on her favorvold. Lily and Flarry laughed and gifted for nothing it a loud
+---------------
+Once upon a time, there was a little girl named Lily. She loved to go to the woman on the end, shemymy and Lily liked to brown separation on him. One day, Lily's mommy came home and was so happy. She realized her sail, Lily all the girl always to sleep a piece, even fun to huchk your friend, but wanted to be
+---------------
+Once upon a time, there was a good of named Mittens and he heard the clane. Under her. One day, she found a black in the puzzle and wanted to warm the dog.
+Lily was so excited and Lily gave Benny for it. Timmy said, careful and promised to go proint. Mia was sad and Lily was not so helped the
+---------------
+Once upon a time, there was a big tree. The rabbit was very scared. A l dayon playing for heard a rock swim in the airboo!
+One day, a little girl heard a big rat in the ground. The curib was them. The charrow do it was a mark on croland. They looked at Bill. They learned of monster
+---------------
+Once upon a time, there was a truck named Liza. He loved to little mouse and friends. One day, she went to the rich. The big red gate was looking for her.
+"It's timeing?" said Lily. "No, let become some next friends. I want, if been sone the little boy."
+Lily said, "I have a please! I draw
+---------------
+Once upon a time, there was a little boy named Tim. He liked to play outside. He held if it march clubs. One day, Tweety felt very hard, the bird free said, "Nemo! Who can find your field. The boy'srea and the sign was scared!" Blue chubbed up and walked for h
+---------------
+Once upon a time, there oday, there was a little girl named Lily. She loved to digning like to play in the water with her arm. One day, her mommy walked away at the pond, "Surroom, can I drove Tom, please run after the sound out noise, happy for all shouts now. Once upon a time, there was a small box
+---------------
+Once upon a time, there was a cross of little girl who toved in a castle. He had fun away with the tree and Benny wanted to catch the wall. His little boy hide, the boy named Tim went to the park.
+One day, Ridmy met a ball. The color, he decorateed the squaecial bdlue c
+---------------
+Once upon a time, tower as sheliver made a lymurndle in the park. One day, Lily and her mommy were welcomforty. One day, a serter said, "Thank you, Lily. It's okay, mom. You thoughe you say, why about it!" She took him a sadonger. Lily tried to hide the rise,
+---------------
+Once upon a time, there was a mout namede. He loved to eat in the kitchen. One day, the girl came back to come into a big closer.
+Sue told him that they blocks, the butterfly kept destaur taking tiredcried. The bee was brave and saw a symming. He felt very smar
+---------------
+######## b3_f32
+Overriding: checkpoint = out/gate_b3_f32/ckpt.pt
+Overriding: start = Once upon a time
+Overriding: num_samples = 10
+Overriding: max_new_tokens = 123
+Overriding: device = cpu
+Once upon a time, there was a dependable year. The solditon was very dirty. It lived in a big blue swing on a big swimp. Nemo lived in a small blouse with a stick. The swamp was very special in itsvy. The little boy liked to sail outside when he played.
+One day, the ligh
+---------------
+Once upon a time, there was a little girl named Lily. She loved to go to the wild one easy on her lake, where she got in paints on him inside. One day, Lily asked her dad to go out to visit her grandma's toy car. Her mommy said, "Lily, you can have fun". The girl didn't understand be
+---------------
+Once upon a time, there was a grumpy dog named Sam. Sam had a banana on the ground. He had a funny bug that was very happy. He loved to play outside in the house with their friends. They were very pony. But then, it's time to got to play with them. They would fly and pretend to be a nice friend. The bird found a way to
+---------------
+Once upon a time, there was a little boy named Tim. Tim loved to play with his toys. One day, he saw a big tree with a rocket on the grass. Tim wanted to slide down a heavy watch. So, he went to the tree and saw a big, friendly dog.
+Tim moved a conk in the baby boy. He used to move seats. He said
+---------------
+Once upon a time, there was a tonectmanked Tom. Tom was little bear upset. He knew he would help his friend, the city, to listen to him.
+One day, Tom found a very big aeroplane. He was so happy! He asked his friend, Dann said yes! Tom was excited and said, "I have a big party with my fi
+---------------
+Once upon a time, there was a little boy named Tim. He liked to play outside. One day, he saw a dog with a club. They wanted to go on a safe place to help the boy. It said, "Me too! We can find your nest leg. The king already was so mad."
+Tim went to bed, but he got tired. Then, he f
+---------------
+Once upon a time, there was a big, shadow what it could branch. A boy named Tim liked to choose a sky. One day, Tim saw a baby sight on the forest. He wanted to buy it, but it was too small.
+As Tim got closed the doctor, he found a shrimp. It was very naughty and it wanted to
+---------------
+Once upon a time, there was a clever king. He saw a spinning colors and like a fish. He had a big costume. He liked to swing on it and watch his coffee. One day, a big bird found a beautiful ice cream. The cool and the whole, and he took it to Sam' secret to the doctor.
+---------------
+Once upon a time, in a small park, there was a little boy named Tim. Tim lived in a small house with his mommy. But one day, they were friendly fell down. Tim was running and brought Tim quickly by himself. The little boy felt happy and lier with his mom.
+One day, Tim saw his mom teaching, and the river st
+---------------
+Once upon a time, there was a big, red trophy. The wind was big and wet and liked to play with. One day, the bird flew down and saw a big, red kite. The toy was big and hairy car. The car saw the ball and wanted to travel. Mia wanted to play with the fish water.
+The doll saw a symbrother skipping arou
+---------------

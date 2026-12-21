@@ -1,0 +1,195 @@
+Overriding config with config/gate_e_f32.py:
+# gate QL-LLM, scritto il 20 dic 2026 (vedi modello/GATE.md) - generato, uguale per i quattro giri
+vocab_source = "custom"
+vocab_size = 512
+dim = 64
+n_layers = 4
+n_heads = 4
+n_kv_heads = 1
+multiple_of = 32
+dropout = 0.0
+gradient_accumulation_steps = 1
+learning_rate = 3e-3
+weight_decay = 1e-1
+warmup_iters = 1000
+max_iters = 20000
+eval_interval = 2000
+eval_iters = 100
+log_interval = 200
+always_save_checkpoint = True
+compile = True
+dtype = "bfloat16"
+hidden_dim = 160
+max_seq_len = 64
+batch_size = 256
+ternario = 0
+emb_bit = 0
+out_dir = "out/gate_e_f32"
+
+Overriding: learning_rate = 0.001
+Overriding: out_dir = out/gate2_e_f32_lr1e-3
+tokens per iteration will be: 16,384
+breaks down as: 1 grad accum steps * 1 processes * 256 batch size * 64 max seq len
+Initializing a new model from scratch
+>>> QL-LLM quantizza: 0 matrici ternarie, embedding a virgola mobile bit
+~/ql-llm/llama2c/train.py:195: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  scaler = torch.cuda.amp.GradScaler(enabled=(dtype == "float16"))
+num decayed parameter tensors: 29, with 196,608 parameters
+num non-decayed parameter tensors: 9, with 576 parameters
+using fused AdamW: True
+compiling the model... (takes a ~minute)
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 0: train loss 6.2505, val loss 6.2502
+0 | loss 6.2500 | lr 0.000000e+00 | 6198.52ms | mfu -100.00%
+200 | loss 5.0285 | lr 2.000000e-04 | 15.32ms | mfu 0.47%
+400 | loss 3.6867 | lr 4.000000e-04 | 15.42ms | mfu 0.47%
+600 | loss 2.7752 | lr 6.000000e-04 | 15.44ms | mfu 0.47%
+800 | loss 2.3438 | lr 8.000000e-04 | 15.51ms | mfu 0.47%
+1000 | loss 2.1907 | lr 1.000000e-03 | 15.53ms | mfu 0.47%
+1200 | loss 1.9938 | lr 9.997266e-04 | 15.43ms | mfu 0.47%
+1400 | loss 1.9182 | lr 9.989068e-04 | 15.43ms | mfu 0.47%
+1600 | loss 1.9041 | lr 9.975415e-04 | 15.84ms | mfu 0.47%
+1800 | loss 1.8279 | lr 9.956320e-04 | 15.48ms | mfu 0.47%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 2000: train loss 1.8108, val loss 1.8129
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+2000 | loss 1.8001 | lr 9.931807e-04 | 1288.94ms | mfu 0.42%
+2200 | loss 1.7707 | lr 9.901900e-04 | 15.35ms | mfu 0.43%
+2400 | loss 1.7491 | lr 9.866633e-04 | 15.39ms | mfu 0.43%
+2600 | loss 1.7418 | lr 9.826045e-04 | 15.22ms | mfu 0.44%
+2800 | loss 1.7818 | lr 9.780179e-04 | 15.40ms | mfu 0.44%
+3000 | loss 1.7423 | lr 9.729086e-04 | 15.61ms | mfu 0.44%
+3200 | loss 1.7273 | lr 9.672822e-04 | 15.38ms | mfu 0.45%
+3400 | loss 1.7236 | lr 9.611449e-04 | 15.40ms | mfu 0.45%
+3600 | loss 1.7095 | lr 9.545033e-04 | 15.46ms | mfu 0.45%
+3800 | loss 1.6656 | lr 9.473647e-04 | 15.41ms | mfu 0.45%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 4000: train loss 1.6840, val loss 1.6858
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+4000 | loss 1.6870 | lr 9.397369e-04 | 1292.97ms | mfu 0.41%
+4200 | loss 1.7074 | lr 9.316282e-04 | 15.47ms | mfu 0.41%
+4400 | loss 1.6596 | lr 9.230476e-04 | 15.42ms | mfu 0.42%
+4600 | loss 1.6780 | lr 9.140044e-04 | 15.41ms | mfu 0.42%
+4800 | loss 1.6611 | lr 9.045085e-04 | 15.37ms | mfu 0.43%
+5000 | loss 1.6673 | lr 8.945703e-04 | 15.38ms | mfu 0.43%
+5200 | loss 1.6558 | lr 8.842006e-04 | 15.27ms | mfu 0.44%
+5400 | loss 1.6689 | lr 8.734107e-04 | 15.43ms | mfu 0.44%
+5600 | loss 1.6615 | lr 8.622126e-04 | 15.52ms | mfu 0.44%
+5800 | loss 1.6516 | lr 8.506184e-04 | 16.06ms | mfu 0.44%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 6000: train loss 1.6370, val loss 1.6391
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+6000 | loss 1.6411 | lr 8.386408e-04 | 1287.37ms | mfu 0.40%
+6200 | loss 1.6130 | lr 8.262929e-04 | 15.39ms | mfu 0.41%
+6400 | loss 1.6387 | lr 8.135882e-04 | 15.42ms | mfu 0.41%
+6600 | loss 1.6608 | lr 8.005406e-04 | 15.39ms | mfu 0.42%
+6800 | loss 1.5814 | lr 7.871643e-04 | 15.31ms | mfu 0.42%
+7000 | loss 1.6227 | lr 7.734741e-04 | 15.44ms | mfu 0.43%
+7200 | loss 1.6260 | lr 7.594848e-04 | 15.39ms | mfu 0.43%
+7400 | loss 1.6162 | lr 7.452118e-04 | 15.48ms | mfu 0.44%
+7600 | loss 1.6081 | lr 7.306706e-04 | 15.35ms | mfu 0.44%
+7800 | loss 1.5847 | lr 7.158772e-04 | 15.58ms | mfu 0.44%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 8000: train loss 1.6061, val loss 1.6089
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+8000 | loss 1.5780 | lr 7.008477e-04 | 1416.24ms | mfu 0.40%
+8200 | loss 1.6430 | lr 6.855986e-04 | 15.26ms | mfu 0.41%
+8400 | loss 1.6335 | lr 6.701466e-04 | 15.47ms | mfu 0.41%
+8600 | loss 1.5876 | lr 6.545085e-04 | 15.53ms | mfu 0.42%
+8800 | loss 1.5693 | lr 6.387015e-04 | 15.43ms | mfu 0.42%
+9000 | loss 1.5978 | lr 6.227427e-04 | 15.42ms | mfu 0.43%
+9200 | loss 1.5850 | lr 6.066498e-04 | 15.32ms | mfu 0.43%
+9400 | loss 1.5964 | lr 5.904403e-04 | 15.43ms | mfu 0.44%
+9600 | loss 1.5611 | lr 5.741318e-04 | 16.11ms | mfu 0.44%
+9800 | loss 1.6064 | lr 5.577423e-04 | 15.42ms | mfu 0.44%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 10000: train loss 1.5829, val loss 1.5848
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+10000 | loss 1.5934 | lr 5.412897e-04 | 1303.77ms | mfu 0.40%
+10200 | loss 1.5771 | lr 5.247919e-04 | 15.48ms | mfu 0.40%
+10400 | loss 1.5779 | lr 5.082670e-04 | 15.41ms | mfu 0.41%
+10600 | loss 1.5588 | lr 4.917330e-04 | 15.41ms | mfu 0.42%
+10800 | loss 1.5395 | lr 4.752081e-04 | 15.37ms | mfu 0.42%
+11000 | loss 1.5778 | lr 4.587103e-04 | 15.42ms | mfu 0.43%
+11200 | loss 1.5667 | lr 4.422577e-04 | 15.37ms | mfu 0.43%
+11400 | loss 1.5731 | lr 4.258682e-04 | 7.08ms | mfu 0.49%
+11600 | loss 1.5918 | lr 4.095597e-04 | 15.40ms | mfu 0.49%
+11800 | loss 1.5575 | lr 3.933502e-04 | 15.53ms | mfu 0.49%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 12000: train loss 1.5631, val loss 1.5649
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+12000 | loss 1.5192 | lr 3.772573e-04 | 1297.15ms | mfu 0.44%
+12200 | loss 1.5840 | lr 3.612985e-04 | 15.42ms | mfu 0.44%
+12400 | loss 1.5774 | lr 3.454915e-04 | 15.38ms | mfu 0.44%
+12600 | loss 1.5413 | lr 3.298534e-04 | 15.33ms | mfu 0.45%
+12800 | loss 1.5590 | lr 3.144014e-04 | 15.51ms | mfu 0.45%
+13000 | loss 1.5519 | lr 2.991523e-04 | 15.40ms | mfu 0.45%
+13200 | loss 1.6036 | lr 2.841228e-04 | 15.45ms | mfu 0.45%
+13400 | loss 1.5574 | lr 2.693294e-04 | 15.38ms | mfu 0.45%
+13600 | loss 1.5816 | lr 2.547882e-04 | 15.41ms | mfu 0.46%
+13800 | loss 1.5431 | lr 2.405152e-04 | 15.30ms | mfu 0.46%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 14000: train loss 1.5445, val loss 1.5466
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+14000 | loss 1.5278 | lr 2.265259e-04 | 1305.44ms | mfu 0.41%
+14200 | loss 1.5556 | lr 2.128357e-04 | 15.28ms | mfu 0.42%
+14400 | loss 1.5857 | lr 1.994594e-04 | 15.36ms | mfu 0.42%
+14600 | loss 1.5421 | lr 1.864118e-04 | 15.44ms | mfu 0.43%
+14800 | loss 1.5230 | lr 1.737071e-04 | 15.37ms | mfu 0.43%
+15000 | loss 1.5404 | lr 1.613592e-04 | 15.38ms | mfu 0.44%
+15200 | loss 1.5509 | lr 1.493816e-04 | 15.52ms | mfu 0.44%
+15400 | loss 1.5342 | lr 1.377874e-04 | 16.10ms | mfu 0.44%
+15600 | loss 1.5568 | lr 1.265893e-04 | 15.41ms | mfu 0.44%
+15800 | loss 1.5106 | lr 1.157994e-04 | 15.26ms | mfu 0.45%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 16000: train loss 1.5305, val loss 1.5323
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+16000 | loss 1.5214 | lr 1.054297e-04 | 1314.62ms | mfu 0.40%
+16200 | loss 1.5603 | lr 9.549150e-05 | 15.44ms | mfu 0.41%
+16400 | loss 1.4646 | lr 8.599558e-05 | 15.38ms | mfu 0.42%
+16600 | loss 1.5029 | lr 7.695237e-05 | 15.35ms | mfu 0.42%
+16800 | loss 1.5050 | lr 6.837176e-05 | 15.44ms | mfu 0.43%
+17000 | loss 1.5003 | lr 6.026312e-05 | 15.48ms | mfu 0.43%
+17200 | loss 1.5413 | lr 5.263534e-05 | 15.40ms | mfu 0.43%
+17400 | loss 1.5206 | lr 4.549673e-05 | 15.49ms | mfu 0.44%
+17600 | loss 1.5059 | lr 3.885512e-05 | 15.36ms | mfu 0.44%
+17800 | loss 1.4959 | lr 3.271777e-05 | 15.52ms | mfu 0.44%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 18000: train loss 1.5210, val loss 1.5230
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+18000 | loss 1.5427 | lr 2.709138e-05 | 1316.35ms | mfu 0.40%
+18200 | loss 1.5404 | lr 2.198211e-05 | 15.49ms | mfu 0.41%
+18400 | loss 1.5394 | lr 1.739554e-05 | 15.44ms | mfu 0.41%
+18600 | loss 1.5415 | lr 1.333670e-05 | 15.34ms | mfu 0.42%
+18800 | loss 1.5256 | lr 9.810017e-06 | 15.41ms | mfu 0.42%
+19000 | loss 1.5271 | lr 6.819348e-06 | 15.34ms | mfu 0.43%
+19200 | loss 1.5333 | lr 4.367965e-06 | 7.76ms | mfu 0.48%
+19400 | loss 1.5082 | lr 2.458549e-06 | 6.98ms | mfu 0.54%
+19600 | loss 1.5218 | lr 1.093186e-06 | 7.76ms | mfu 0.58%
+19800 | loss 1.5005 | lr 2.733713e-07 | 7.61ms | mfu 0.61%
+Created a PretokDataset with rng seed 42
+Created a PretokDataset with rng seed 42
+step 20000: train loss 1.5182, val loss 1.5202
+saving checkpoint to out/gate2_e_f32_lr1e-3
+wrote out/gate2_e_f32_lr1e-3/model.bin
+20000 | loss 1.5155 | lr 0.000000e+00 | 1223.08ms | mfu 0.55%

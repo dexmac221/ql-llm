@@ -1,0 +1,25 @@
+# downloads and local tools: not redistributed
+scaricati/
+tools/m68k/
+tools/venv/
+emulator/sqlux-build/
+emulator/win1/
+
+# build products
+qdos/build/
+reference/build/
+__pycache__/
+*.pt
+*.bin
+!sd/*.bin
+
+# training data and checkpoints (the B3 model used on the QL is kept in model/b3/)
+model/llama2c/data/
+model/runs/*/out/
+!model/b3/
+!model/b3/*
+
+# private
+CLAUDE.md
+backup_it_20261221.tar.gz
+sd/card_backup_20261220/

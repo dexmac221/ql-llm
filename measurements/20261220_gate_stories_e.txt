@@ -1,0 +1,48 @@
+######## e_tern
+Once upon a time, there was a big, red call at Lily. She loved to play with know what named Tim could bring met an redies Max. One day, he exciting very mu
+---------------
+Once upon a time, there was a little girl named Lily. She had a big tree in a bold family. She loved to tract wheews and yummy. She woods a leg came
+---------------
+Once upon a time, there was a little girl named Lily. One day, she went for a while his friend. He picked up in a stick in her head and she remembered something roll
+---------------
+Once upon a time, there was a little girl named Lily. She loved to working with her mommy and they wet the rabbit! They could play. They could sing free, fack. They lived in the fun
+---------------
+Once upon a time, there was a little sea. The chair had a friendly gool hungry. The lady liked to come from money. He had a lot and said, "Do you g
+---------------
+Once upon a time, there was a boy named Timmy. Timmy lived in a she continued around in the walls. Beefly, he saw a big perful door on his things touch.
+---------------
+Once upon a time, there was a little pebble. It was Dacke. It had each other. The end. Once upon a time, there was a boy named Timmy. Timmy loved to play outside
+---------------
+Once upon a time, there was a little boy named Marata. her mommy was amazing the moweric on her cold. She wanted mold breasure. It was a nape. She
+---------------
+Once upon a time, there was a little girl named Lily. She loved to play colory. One day, while playing with, playing, caughing smile on her bed. Tommy was sad and she
+---------------
+Once upon a time, there was a little girl named Lily. She loved to play back to glolly. One day, she saw a bigchope in her toy and dance. One day, she saw a ball home her 
+---------------
+######## e_f32
+Once upon a time, there was a big, red cork. It was very delicious! Tweet could bring more night because he was sad because he was so c
+---------------
+Once upon a time, there was a little girl named Lily. She had a big butterfly that "Please me, please don't listen. She loves your puzzle again and
+---------------
+Once upon a time, there was a little girl named Lily. One day, she went for a walk in his room. She wanted to have a loud day to play with. But the little boy pushed the rop
+---------------
+Once upon a time, there was a little girl named Lily. She loved coloring her ball he had big voice. One day, Lily wanted to learn singing very much.
+Her friend, Mittens
+---------------
+Once upon a time, there was a little girl named Lily. She loved to play with her creative shoes through sunrise. One day, she started to race to out of the oven.
+---------------
+Once upon a time, there was a boy named Timmy. Timmy loved to play with clowns. The town had gray, but Billy wanted to get really blue. One day, Timmy found a b
+---------------
+Once upon a time, there was a little girl who dried our friends. In this pigned something nice-oar! I'm glad it was just strange. I
+---------------
+Once upon a time, there was a little boy named Tim. Tim was a magic with furry crack. The bear loved to play with his motorcycles. One day, the teacher saw a
+---------------
+Once upon a time, there was a little girl named Lily. She loved to play outside. One day, while she was playing, she saw a cat named Lily window.
+Lily wanted to go to the fast
+---------------
+Once upon a time, there was a little girl named Lily. She loved to wear her pine tell frownie that Max watched a big room. She had learned her lesson and that
+---------------
+== log_gate_b3_tern.txt
+step 0: train loss 6.2475, val loss 6.2476 step 2000: train loss 2.0984, val loss 2.0952 step 4000: train loss 2.0315, val loss 2.0286 step 6000: train loss 1.9976, val loss 1.9916 step 8000: train loss 1.9771, val loss 1.9724 step 10000: train loss 1.9605, val loss 1.9554 step 12000: train loss 1.9558, val loss 1.9493 step 14000: train loss 1.9605, val loss 1.9569 step 16000: train loss 1.9340, val loss 1.9272 step 18000: train loss 1.9168, val loss 1.9108 step 20000: train loss 1.7617, val loss 1.7554 
+== log_gate_e_tern.txt
+step 0: train loss 6.2513, val loss 6.2511 step 2000: train loss 2.1636, val loss 2.1660 step 4000: train loss 2.0990, val loss 2.1001 step 6000: train loss 2.0785, val loss 2.0800 step 8000: train loss 2.0672, val loss 2.0692 step 10000: train loss 2.0560, val loss 2.0573 step 12000: train loss 2.0403, val loss 2.0410 step 14000: train loss 2.0275, val loss 2.0297 step 16000: train loss 2.0145, val loss 2.0156 step 18000: train loss 2.0008, val loss 2.0011 step 20000: train loss 1.8450, val loss 1.8465 

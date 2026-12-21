@@ -1,0 +1,26 @@
+# QL-LLM gate, written on 20 Dec 2026 (see model/GATE.md) - generated, identical for the four runs
+vocab_source = "custom"
+vocab_size = 512
+dim = 64
+n_layers = 4
+n_heads = 4
+n_kv_heads = 1
+multiple_of = 32
+dropout = 0.0
+gradient_accumulation_steps = 1
+learning_rate = 3e-3
+weight_decay = 1e-1
+warmup_iters = 1000
+max_iters = 20000
+eval_interval = 2000
+eval_iters = 100
+log_interval = 200
+always_save_checkpoint = True
+compile = True
+dtype = "bfloat16"
+hidden_dim = 160
+max_seq_len = 64
+batch_size = 256
+ternary = 1
+emb_bits = 4
+out_dir = "out/gate_e_tern"

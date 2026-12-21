@@ -1,0 +1,99 @@
+# Instructions for the real QL (vDrive QL)
+
+## A. The model: the story (20 Dec, evening)
+
+Cartridge `QLLLM` built from `sd/QLLLM_ENGINE.MDV` (medium name `QLLLM`; on the card it replaces the older
+`QLLLM.MDV`): `qlllm_bin` (81,616 bytes: engine + B3 model) and `ql_test_bin`.
+
+After power-on (F1), without starting anything else:
+
+```
+MODE 4
+a=RESPR(83600)
+LBYTES mdv4_qlllm_bin,a
+CALL a,4
+```
+
+- `LBYTES` takes ~12 s (81 KB at 7 KB/s).
+- The story scrolls in the top 7 lines; below them the attention cache fills the screen with coloured bands
+  (that is the model's memory, not a fault). At the bottom the kernel tables flicker.
+- It takes ~6 minutes (128 steps; the first ~2 s each, the last ~3.7 s). At the end a green line:
+  `[128 steps in ... s = ... s/step]`.
+- It writes `mdv4_story_txt` (the text, for the md5) and `mdv4_times_txt` (frames per step).
+- Reference (PC and sQLux): the story must have md5 `beaa75e0369032242b273f00ae2154c9`.
+- If "RESPR too small: need N bytes" appears, reset and repeat with `RESPR(N)`.
+- If the cartridge is not on `mdv4_`, use the right number in both `LBYTES mdvN_` and `CALL a,N`.
+
+# Test on the real QL — 20 Dec 2026 (vDrive QL)
+
+Purpose: find out the QL's ROM and free RAM, how much the video contention costs on the real QL (compared to
+the emulator) and how fast the vDrive is. It takes about 5 minutes.
+
+These steps use the **first test cartridge**, written on 20 Dec before the project was translated to English:
+its files keep their original Italian names (`prova_ql_bin` = today's `qdos/ql_test.c`, `prova_dat` = test
+data, `ciao_bin` = today's `qdos/hello.c`; the results file is `risultati_txt`).
+
+## 1. The card (already prepared)
+
+The vDrive's card holds a new cartridge, **`QLLLM.MDV`** (medium name `QLLLM`), with:
+
+| file on the QL | bytes | md5 |
+|---|---|---|
+| `prova_ql_bin` | 4,080 | 7d7481ceadd9999301876dd3099a05e0 |
+| `prova_dat` | 32,768 | 6583789e92246fde20583f344b203ded |
+| `ciao_bin` | 1,640 | cf613d93618d873b03124cce6590202a |
+
+A line was added to `VDRIVEQL.CFG` after the PACKMAN one, so QLLLM is the **second vDrive**: with the vDrive
+plugged directly into the QL, PACKMAN is `mdv3_` and QLLLM is **`mdv4_`** (vDriveQL manual, ch. 2). With a
+vMapQL the numbers change: `DIR` tells.
+The card's original content is backed up (not in the repository). The cartridge was written by
+`sd/make_mdv.py`, and QDOS reads it in sQLux, which emulates the microdrive bit by bit.
+
+## 1b. Power-on and vDrive check (vDriveQL manual, ch. 1)
+
+- With the QL off: vDrive in the microdrive connector on the right side of the QL, SD inserted, then power.
+- vDrive LED: one amber flash (green with a vMapQL), then **off = all good**.
+  Steady green = it does not see the SD. Steady amber = it rejects `VDRIVEQL.CFG` → restore the card from
+  the backup.
+- Start screen: F1 = monitor, F2 = TV.
+- `DIR mdv3_` → medium `MD`: boot, Packman_code, Packman_doc. `DIR mdv4_` → medium `QLLLM`.
+- Packman does not start with `LRUN mdv3_boot`, because its boot file reads from `mdv1_`. Start it like this:
+  `a=RESPR(30000):MODE 8:LBYTES mdv3_Packman_code,a:CALL a+6870` (29,000 bytes: ~4 s if the vDrive runs at
+  tape speed). Afterwards, **reset** before the test below.
+
+## 2. On the QL, right after power-on (nothing else started, no vDrive toolkit)
+
+```
+PRINT VER$
+PRINT PEEK_L(163872), PEEK_L(163856)-PEEK_L(163852)
+DIR mdv4_
+a=RESPR(44000):LBYTES mdv4_prova_ql_bin,a:CALL a,4
+```
+
+- If `DIR mdv4_` does not show QLLLM, try `DIR mdv3_` (then `mdv1_`): the right number goes in both
+  `LBYTES mdvN_` and `CALL a,N`.
+- If Toolkit II is present: also `PRINT FREE_MEM` (before RESPR).
+- `RESPR` only works if no other job is running. To repeat the test: reset and start over.
+- If the (Italian) message "RESPR troppo piccola: servono N byte" (RESPR too small: need N bytes) appears,
+  repeat with `RESPR(N)`.
+
+## 3. What is needed back
+
+A photo of the screen, or the card itself: the program writes `risultati_txt` on the QLLLM cartridge and it
+can be read on the PC. If possible, also time the "calcolo" (calculation) line by hand: it should take about
+2.5 s.
+
+Comparison with the emulator (sQLux, stock QL, Minerva 1.98, cartridge in `mdv1_`):
+
+| line | sQLux | what it tells |
+|---|---|---|
+| `calcolo` (calculation) | **124 frames** (64 without contention) | if the QL gives ~124, the emulator's timings are good for design |
+| free RAM (2nd value of PRINT) | **88,064** bytes | the memory budget of the model |
+| `blocchi 4K` (4K blocks) | 1.0 KB/s | piecewise reading: a file's sectors are 13 apart on the tape |
+| FS.LOAD | **7.4 KB/s** | loading a whole file, like LBYTES |
+
+Does the vDrive emulate tape timing? If it gives ~7 KB/s yes, if much more no: that decides whether "plan D"
+(model re-read for every word, 232 KB per token) costs ~30 s per word or less.
+
+Outcome on the real QL (20 Dec): JS ROM, 262,144 = 128 KB, 87,040 B free, calculation 124 frames (= sQLux),
+0 bad bytes out of 32,768, FS.LOAD 7.1 KB/s, 4K blocks 1.2 KB/s. See `measurements/RESULTS.md`.
