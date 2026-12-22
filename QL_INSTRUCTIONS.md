@@ -1,28 +1,31 @@
 # Instructions for the real QL (vDrive QL)
 
-## A. The model: the story (20 Dec, evening)
+## A. The model: story and questions (22 Dec)
 
-Cartridge `QLLLM` built from `sd/QLLLM_ENGINE.MDV` (medium name `QLLLM`; on the card it replaces the older
-`QLLLM.MDV`): `qlllm_bin` (81,616 bytes: engine + B3 model) and `ql_test_bin`.
-
-After power-on (F1), without starting anything else:
+Cartridge `QLLLM` built from `sd/QLLLM_ENGINE.MDV`: `boot`, `qlllm_bin` (75,180 bytes: engine + B3 model),
+`ql_test_bin`, `test_dat`. After power-on (F1), without starting anything else:
 
 ```
-MODE 4
-a=RESPR(83600)
-LBYTES mdv4_qlllm_bin,a
-CALL a,4
+LRUN mdv4_boot
 ```
 
-- `LBYTES` takes ~12 s (81 KB at 7 KB/s).
-- The story scrolls in the top 7 lines; below them the attention cache fills the screen with coloured bands
-  (that is the model's memory, not a fault). At the bottom the kernel tables flicker.
-- It takes ~6 minutes (128 steps; the first ~2 s each, the last ~3.7 s). At the end a green line:
-  `[128 steps in ... s = ... s/step]`.
-- It writes `mdv4_story_txt` (the text, for the md5) and `mdv4_times_txt` (frames per step).
-- Reference (PC and sQLux): the story must have md5 `beaa75e0369032242b273f00ae2154c9`.
-- If "RESPR too small: need N bytes" appears, reset and repeat with `RESPR(N)`.
-- If the cartridge is not on `mdv4_`, use the right number in both `LBYTES mdvN_` and `CALL a,N`.
+- Loading takes ~11 s (75 KB at 7 KB/s). Then the program asks for a text:
+  - **ENTER alone**: the reference story ("Once upon a time"), the one to measure;
+  - **the beginning of a story**, in English, up to 60 characters: `The big dog`;
+  - **a question**, ending with `?`: `Where is the cat?`. Lily asks it and her mom answers (~43 s in sQLux).
+    No space before the `?`: with a space the text is different, and so are the answer and the crc.
+- When it has finished it asks again. To leave: CTRL+SPACE. To go on after that: `GO TO 70`.
+- The story scrolls in the top 6 lines; below them the attention cache fills the screen with coloured bands
+  (that is the model's memory, not a fault), one dash per token. At the bottom the kernel tables flicker.
+- It takes ~3 min 20 s (1.56 s per step on the QL, 22 Dec; in sQLux the first steps take ~1.1 s, the last ~2 s). At the end a green line:
+  `[128 steps in ... s = ... s/step] crc 1292376746`. **That crc means the text is identical to the PC's.**
+- While the model computes the keyboard is dead: the 50 Hz interrupt is masked, and let in once per token.
+- After the green line the prompt comes back only when the microdrive has stopped.
+- It writes `mdv4_story_txt` (md5 `beaa75e0369032242b273f00ae2154c9`) and `mdv4_times_txt` (total in 1/50 s, then
+  the seconds elapsed after each step). Questions and typed stories go to `mdv4_asked_txt` and `mdv4_asked_times`,
+  so they do not erase the measurement of the reference story.
+- If "need RESPR(N)" appears, reset and change line 50 of the boot file.
+- If the cartridge is not on `mdv4_`, change line 30 (`d=4`).
 
 # Test on the real QL — 20 Dec 2026 (vDrive QL)
 

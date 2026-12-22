@@ -8,7 +8,7 @@ uint16_t q_strlen(const char *s)
     return n;
 }
 
-long q_open(const char *name, long mode, long *channel)
+static long trap2_name(long op, const char *name, long mode, long *channel)
 {
     static char qn[66] __attribute__((aligned(2)));   /* QDOS string: length word + characters */
     uint16_t n = q_strlen(name), i;
@@ -16,7 +16,7 @@ long q_open(const char *name, long mode, long *channel)
     *(uint16_t *)qn = n;
     for (i = 0; i < n; i++) qn[2 + i] = name[i];
 
-    register long d0 __asm__("d0") = 1;          /* IO.OPEN */
+    register long d0 __asm__("d0") = op;
     register long d1 __asm__("d1") = -1;         /* this job */
     register long d3 __asm__("d3") = mode;
     register void *a0 __asm__("a0") = qn;
@@ -24,9 +24,12 @@ long q_open(const char *name, long mode, long *channel)
                       : "+d"(d0), "+d"(d1), "+d"(d3), "+a"(a0)
                       :
                       : "d2", "a1", "a2", "a3", "memory", "cc");
-    *channel = (long)a0;
+    if (channel) *channel = (long)a0;
     return d0;
 }
+
+long q_open(const char *name, long mode, long *channel) { return trap2_name(1, name, mode, channel); }  /* IO.OPEN */
+long q_delete(const char *name) { return trap2_name(4, name, 0, 0); }                                  /* IO.DELET */
 
 long q_close(long channel)
 {
@@ -130,6 +133,26 @@ void tic_start(void)
 void tic_stop(void)
 {
     trap1_a0(0x1D, poll_link);           /* MT.RPOLL */
+}
+
+/* ---- interrupts and clock ----------------------------------------------- */
+/* The 50 Hz interrupt of QDOS (keyboard, polled tasks, scheduler) takes ~13% of the CPU. TRAP #0 enters
+   supervisor mode; writing SR goes back to user mode with the new mask. While masked, tic stands still. */
+__asm__(".text\n"
+        "        .globl  int_off, int_on\n"
+        "int_off: trap   #0\n"
+        "        move.w  #0x0700,%sr\n"
+        "        rts\n"
+        "int_on: trap    #0\n"
+        "        move.w  #0,%sr\n"
+        "        rts\n");
+
+uint32_t rtc(void)                       /* seconds counter of the ZX8302: it runs with interrupts masked too */
+{
+    volatile uint32_t *const p = (volatile uint32_t *)0x18000UL;
+    uint32_t a = *p, b;
+    while ((b = *p) != a) a = b;         /* 4 byte reads: the counter may change in between */
+    return a;
 }
 
 /* ---- text --------------------------------------------------------------- */

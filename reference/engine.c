@@ -15,7 +15,7 @@ uint32_t profile[NPROFILE];
 #endif
 
 static int32_t *u_tmp, *o32;
-static int16_t *partial;
+static int16_t *h1, *h3;
 
 
 /* 16 x 16 -> 32: one muls.w/mulu.w on the 68000 (otherwise gcc -Os calls __mulsi3, much slower) */
@@ -41,6 +41,26 @@ static inline uint32_t mulu16(uint16_t a, uint16_t b)
 #endif
 }
 
+static inline uint16_t divu16(uint32_t a, uint16_t b)      /* a / b, quotient < 65536 */
+{
+#ifdef __mc68000__
+    __asm__("divu.w %1,%0" : "+d"(a) : "dmi"(b));
+    return (uint16_t)a;
+#else
+    return (uint16_t)(a / b);
+#endif
+}
+
+static inline int16_t divs16_up(int32_t a, int16_t b)      /* a / b rounded up, b > 0, quotient in 16 bits */
+{
+#ifdef __mc68000__
+    __asm__("divs.w %1,%0" : "+d"(a) : "dmi"(b));          /* quotient toward zero, remainder in the high word */
+    return (int16_t)(a > 0xFFFFL ? a + 1 : a);
+#else
+    return (int16_t)(a / b + (a % b > 0));
+#endif
+}
+
 /* ---------- reading the file ---------- */
 
 static uint16_t u16(const uint8_t *p) { return *(const uint16_t *)p; }   /* native byte order: _be / _le */
@@ -49,7 +69,7 @@ static uint32_t u32(const uint8_t *p) { return *(const uint32_t *)p; }
 int engine_open(model_t *m, const uint8_t *f, int8_t *kv, int16_t *tab)
 {
     if (f[0] != 'Q' || f[1] != 'L' || f[2] != 'L' || f[3] != 'M') return -1;
-    if (u16(f + 4) != 1 || u16(f + 6) != 11 + NL) return -2;
+    if (u16(f + 4) != 2 || u16(f + 6) != 11 + NL) return -2;
     const uint8_t *sec[11 + NL];
     int i;
     for (i = 0; i < 11 + NL; i++) sec[i] = f + u32(f + 8 + 4 * i);
@@ -63,6 +83,7 @@ int engine_open(model_t *m, const uint8_t *f, int8_t *kv, int16_t *tab)
     m->seed = u32(sec[6]);
     m->inv_temp = (int16_t)u16(sec[6] + 4);
     m->emb_exp = (int16_t)u16(sec[6] + 6);
+    m->stop = -1;
     m->g_fin = (const int16_t *)sec[7];
     m->emb = sec[8];
     m->emb_sc = (const int16_t *)sec[9];
@@ -85,33 +106,60 @@ int engine_open(model_t *m, const uint8_t *f, int8_t *kv, int16_t *tab)
     m->kv = kv;
     m->tab = tab;
     o32 = (int32_t *)(tab + 19 * 128);
-    partial = tab + 20 * 128;
+    h1 = tab + 16 * 128;
+    h3 = h1 + FF;
     u_tmp = (int32_t *)(tab + 21 * 128);
     return 0;
 }
 
 /* ---------- block floating point ---------- */
 
+/* number of significant bits of v (0 for 0) */
+static int bits16(uint16_t v)
+{
+    static const uint8_t nib[16] = {0, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4};
+    int n = 0;
+    if (v >= 256) { v >>= 8; n = 8; }
+    if (v >= 16) { v >>= 4; n += 4; }
+    return n + nib[v];
+}
+
+/* the shift that brings v below 2^15: v >> n < 32768, n >= 0 */
+static int over15(uint32_t v) { return bits16((uint16_t)((v + v) >> 16)); }
+
+/* m = ceil(v / 2^k), the same value as halving with round-up until it fits */
 static bf bf_from(uint32_t v, int e)
 {
     bf r;
+    int k;
     if (v == 0) { r.m = 0; r.e = 0; return r; }
-    while (v >= 32768UL) { v = (v + 1) >> 1; e++; }
+    if (v >= 32768UL) {
+        k = over15(v);
+        v = (v + (1UL << k) - 1) >> k;
+        e += k;
+        if (v == 32768UL) { v = 16384; e++; }
+    }
     while (v < 16384UL) { v <<= 1; e--; }
     r.m = (int16_t)v;
     r.e = (int16_t)e;
     return r;
 }
 
-static bf bf_mul(bf a, bf b)
+static bf bf_mul(bf a, bf b)            /* both normalized (or zero): the product is in [2^28, 2^30) */
 {
-    return bf_from((uint32_t)muls16(a.m, b.m), a.e + b.e);
+    bf r;
+    uint32_t v = (uint32_t)muls16(a.m, b.m);
+    if (v == 0) { r.m = 0; r.e = 0; return r; }
+    r.e = (int16_t)(a.e + b.e + 14);
+    if (v <= 32767UL << 14) r.m = (int16_t)(((v + 16383) << 2) >> 16);
+    else { r.m = (int16_t)(((v + 32767) << 1) >> 16); r.e++; }
+    return r;
 }
 
-static bf bf_div(bf a, bf b)            /* b != 0 */
+static bf bf_div(bf a, bf b)            /* b != 0; the quotient is in (16384, 65536) */
 {
     if (a.m == 0) return a;
-    return bf_from(((uint32_t)a.m << 15) / (uint32_t)b.m, a.e - b.e - 15);
+    return bf_from(divu16((uint32_t)a.m << 15, (uint16_t)b.m), a.e - b.e - 15);
 }
 
 static bf bf_shift(bf a, int k)         /* a * 2^k */
@@ -119,20 +167,6 @@ static bf bf_shift(bf a, int k)         /* a * 2^k */
     a.e = (int16_t)(a.e + k);
     return a;
 }
-
-static int32_t apply16(int16_t v, bf f)   /* v * f, rounded */
-{
-    int32_t p = muls16(v, f.m);
-    int s = -f.e;
-    if (s > 0) {
-        if (s > 30) return 0;
-        return (p + (1L << (s - 1))) >> s;
-    }
-    return p << (-s);
-}
-
-/* scale for the loops: v * m >> sh, rounded; sh in 1..30 (same result on x86 and 68000) */
-typedef struct { int16_t m, sh; int32_t rnd; } scale_t;
 
 static scale_t make_scale(bf f)
 {
@@ -145,22 +179,10 @@ static scale_t make_scale(bf f)
     s.rnd = 1L << (sh - 1);
     return s;
 }
-#define APPLY(v, s) ((muls16((int16_t)(v), (s).m) + (s).rnd) >> (s).sh)
-
-static int32_t apply32(int32_t v, bf f)
-{
-    while (v > 32767L || v < -32768L) { v >>= 1; f.e++; }
-    return apply16((int16_t)v, f);
-}
-
-static int16_t sat16(int32_t v)
-{
-    return v > 32767L ? 32767 : (v < -32767L ? -32767 : (int16_t)v);
-}
 
 static uint16_t isqrt(uint32_t n)
 {
-    uint32_t r = 0, b = 1UL << 30;
+    uint32_t r = 0, b = 1UL << 28;      /* n < 2^30 */
     while (b > n) b >>= 2;
     while (b) {
         if (n >= r + b) { n -= r + b; r = (r >> 1) + b; }
@@ -170,69 +192,51 @@ static uint16_t isqrt(uint32_t n)
     return (uint16_t)r;
 }
 
-/* absmax: v -> q in [-127, 127]; returns the value of one unit of q, in units of v */
-static bf quant8(const int32_t *v, int16_t *q, int n)
+static const bf bf127 = {32512, -8};
+
+/* v -> q in [-127, 127] given mx = max |v|; returns the value of one unit of q, in units of v */
+static bf quant8(const int32_t *v, int16_t *q, int n, uint32_t mx)
 {
-    uint32_t mx = 0, mm;
-    int i, s = 0;
-    for (i = 0; i < n; i++) {
-        uint32_t a = (uint32_t)(v[i] < 0 ? -v[i] : v[i]);
-        if (a > mx) mx = a;
-    }
+    uint32_t mm = mx;
+    int i, s;
     if (mx == 0) {
         for (i = 0; i < n; i++) q[i] = 0;
         return bf_from(0, 0);
     }
-    mm = mx;
-    while (mm >= 32768UL) { mm >>= 1; s++; }
+    s = over15(mx);
+    mm >>= s;
     while (mm < 16384UL) { mm <<= 1; s--; }
-    int16_t r = (int16_t)((127UL * 32768UL + mm / 2) / mm);
-    if (s >= 0)
-        for (i = 0; i < n; i++) {
-            int32_t t = (muls16((int16_t)(v[i] >> s), r) + 16384) >> 15;
-            q[i] = (int16_t)(t > 127 ? 127 : (t < -127 ? -127 : t));
-        }
-    else
-        for (i = 0; i < n; i++) {
-            int32_t t = (muls16((int16_t)(v[i] << (-s)), r) + 16384) >> 15;
-            q[i] = (int16_t)(t > 127 ? 127 : (t < -127 ? -127 : t));
-        }
-    return bf_div(bf_from(mx, 0), bf_from(127, 0));
+    uint16_t r = divu16(127UL * 32768UL + (mm >> 1), (uint16_t)mm);
+    quant_pass(v, q, n, s, r);
+    if (mulu16((uint16_t)(mm + 1), r) > 127UL * 32768UL + 16384)     /* rare: only here can -128 come out */
+        for (i = 0; i < n; i++) if (q[i] < -127) q[i] = -127;
+    return bf_div(bf_from(mx, 0), bf127);
 }
 
 /* Large work vectors live in pages of the table area (TAB_WORDS, 24 pages of 256 B) that are not
    in use at that moment. The t4 tables use pages 0..15 (64-wide input) or 0..23 (half of w2),
-   tab7 pages 0..9.
-     logit   pages 12..15  written by the classifier (tab7: 0..9), read by sampling before the next step
-     S32     pages 0..7    attention (scores [t][h]): the wq/wk/wv tables are no longer needed, the wo
+   the classifier pages 0..9.
+     logit   pages 12..13  written by the classifier, read by sampling before the next step
+     S16     pages 0..3    attention (scores [t][h]): the wq/wk/wv tables are no longer needed, the wo
                            tables do not exist yet, the previous step's logits have already been sampled
-     PP      pages 8..11   attention (weights [h][t])
+     list    pages 4..6    attention, one head at a time: (p >> 1, 16 t) for the weights that are not zero
+     h1, h3  pages 16..18  FFN, while the tables are in pages 0..15
      o32     page  19      attention, until quant8 copies it into xq
-     partial page  20      classifier
      u_tmp   pages 21..23  rmsnorm_q8 and FFN: always copied into xq before the tables are built
    The PC reference uses the same layout: a clash would change the text (md5). */
 
 /* RMSNorm + int8 quantization; returns the real value of one unit of q. eps ignored. */
 static bf rmsnorm_q8(const int32_t *x, const int16_t *g, int16_t *q)
 {
-    uint32_t mx = 0, mm, S = 0;
-    int i, s = 0;
-    for (i = 0; i < D; i++) {
-        uint32_t a = (uint32_t)(x[i] < 0 ? -x[i] : x[i]);
-        if (a > mx) mx = a;
-    }
-    if (mx == 0) mx = 1;
-    mm = mx;
+    uint32_t mm = or_abs(x, D), S;      /* only its top bit is used: the OR has the same one as the max */
+    int s = 0;
+    if (mm == 0) mm = 1;
     while (mm >= 16384UL) { mm >>= 1; s++; }
     while (mm < 8192UL) { mm <<= 1; s--; }
-    for (i = 0; i < D; i++) {
-        int16_t xs = (int16_t)(s >= 0 ? x[i] >> s : x[i] << (-s));
-        S += (uint32_t)muls16(xs, xs) >> 6;
-        u_tmp[i] = muls16(g[i], xs);
-    }
+    uint32_t mu = norm_pass(x, g, u_tmp, s, &S);
     uint16_t rms = isqrt(S);
     if (rms == 0) rms = 1;
-    bf su = quant8(u_tmp, q, D);
+    bf su = quant8(u_tmp, q, D, mu);
     return bf_shift(bf_div(su, bf_from(rms, 0)), -14);
 }
 
@@ -250,17 +254,7 @@ static int16_t sine24(const model_t *m, uint32_t f)   /* f in turns, Q24 */
     return (int16_t)((quad & 2) ? -s : s);
 }
 
-static int16_t rc[HD / 2], rs[HD / 2];
-
-static void rope_rotate(int16_t *a)     /* pairs (2i, 2i+1) of one head */
-{
-    int i;
-    for (i = 0; i < HD / 2; i++) {
-        int16_t x0 = a[2 * i], x1 = a[2 * i + 1];
-        a[2 * i]     = (int16_t)((muls16(x0, rc[i]) - muls16(x1, rs[i]) + 16384) >> 15);
-        a[2 * i + 1] = (int16_t)((muls16(x0, rs[i]) + muls16(x1, rc[i]) + 16384) >> 15);
-    }
-}
+static int16_t cs[HD];                  /* cos, sin pairs of this position */
 
 /* ---------- one step ---------- */
 
@@ -269,36 +263,52 @@ static void rope_rotate(int16_t *a)     /* pairs (2i, 2i+1) of one head */
 #define ATTN_CUTOFF 384                 /* 6 nats: same loss, 42% of the weights (measured on the PC) */
 #endif
 
+/* smallest score s that is not cut off: (zmax - z(s)) >> 2 < ATTN_CUTOFF, z(s) = (s * m + rnd) >> sh.
+   z grows with s, so the softmax can drop a position by comparing s, without computing z */
+static int16_t threshold(int32_t zmax, const scale_t *f)
+{
+    int32_t n, z0 = zmax - 4 * ATTN_CUTOFF + 1;
+    if (f->sh > 19) {                                      /* tiny scales: (z0 << sh) would not fit; bisection */
+        int32_t lo = -32768L, hi = 32767;
+        while (lo < hi) {
+            int32_t mid = (lo + hi) >> 1;
+            if ((muls16((int16_t)mid, f->m) + f->rnd) >> f->sh >= z0) hi = mid;
+            else lo = mid + 1;
+        }
+        return (int16_t)lo;
+    }
+    n = z0 * (1L << f->sh) - f->rnd;                       /* s * m >= n */
+    if (n <= -((int32_t)f->m << 15)) return -32768;
+    return divs16_up(n, f->m);
+}
+
 static int32_t x[D];                    /* residual stream, Q12 */
 static int16_t xq[FF];                  /* quantized input of the kernels */
-static int16_t aq[D], ak[KVD], av[KVD], ao[D], h1[FF], h3[FF];
+static int16_t aq[D], ak[KVD], av[KVD], ao[D];
 
 void engine_step(model_t *m, int token, int pos, int16_t *logit)
 {
-    int i, l, h, t, d;
+    int i, l, h;
     int16_t *tab = m->tab;
     P0();
 
-    /* int4 embedding from the bit planes */
+    /* int4 embedding from the bit planes: only 16 different values per row */
     {
-        const uint8_t *r = m->emb + (uint32_t)token * (4 * G7C);
+        int32_t t16[16];
         int16_t sc = m->emb_sc[token];
         int sh = -(m->emb_exp + 12);
-        int g = 0, k = 0;
-        for (i = 0; i < D; i++) {
-            int u = 0, p;
-            for (p = 0; p < 4; p++)
-                u |= ((r[p * G7C + g] >> (k + 1)) & 1) << p;
-            int16_t w = (int16_t)(u >= 8 ? u - 16 : u);
-            int32_t v = muls16(w, sc);
-            x[i] = sh > 0 ? (v + (1L << (sh - 1))) >> sh : v << (-sh);
-            if (++k == 7) { k = 0; g++; }
+        for (i = 0; i < 16; i++) {
+            int32_t v = muls16((int16_t)(i >= 8 ? i - 16 : i), sc);
+            t16[i] = sh > 0 ? (v + (1L << (sh - 1))) >> sh : v << (-sh);
         }
+        embed_row(m->emb + mulu16((uint16_t)token, EROW), t16, x);
     }
     for (i = 0; i < HD / 2; i++) {
-        uint32_t f = (uint32_t)pos * m->phase_inc[i];
-        rs[i] = sine24(m, f);
-        rc[i] = sine24(m, f + 0x400000UL);
+        uint32_t f = m->phase[i];                          /* pos * phase_inc, accumulated */
+        if (pos == 0) f = 0;
+        cs[2 * i + 1] = sine24(m, f);
+        cs[2 * i] = sine24(m, f + 0x400000UL);
+        m->phase[i] = f + m->phase_inc[i];
     }
     PT(0);
 
@@ -317,64 +327,56 @@ void engine_step(model_t *m, int token, int pos, int16_t *logit)
         mv_t4_g16(S->wk, ak, tab, KVD);
         mv_t4_g16(S->wv, av, tab, KVD);
         PT(3);
-        rope_rotate(ak);
-        for (h = 0; h < NH; h++) rope_rotate(aq + h * HD);
+        rotate(ak, cs);
+        for (h = 0; h < NH; h++) rotate(aq + h * HD, cs);
         scale_t fk = make_scale(bf_div(bf_mul(sc[1], sx), sc[7]));
         scale_t fv = make_scale(bf_div(bf_mul(sc[2], sx), sc[8]));
-        for (d = 0; d < KVD; d++) {
-            int32_t a = APPLY(ak[d], fk), b = APPLY(av[d], fv);
-            K[pos * KVD + d] = (int8_t)(a > 127 ? 127 : (a < -127 ? -127 : a));
-            V[pos * KVD + d] = (int8_t)(b > 127 ? 127 : (b < -127 ? -127 : b));
-        }
+        kv_store(ak, K + pos * KVD, &fk);
+        kv_store(av, V + pos * KVD, &fv);
         /* q per head -> int8, interleaved (qi[d*4 + h]) for scores4 */
         {
-            int16_t qi[NH * HD], qh[HD];
-            int32_t tmp[HD], num[HD];
-            bf sqh[NH];
-            int32_t *S32 = (int32_t *)tab;                  /* pages 0..7: [t][h] */
-            uint16_t *PP = (uint16_t *)(tab + 8 * 128);     /* pages 8..11: [h][t] */
+            int16_t qi[NH * HD];
+            int32_t num[HD];
+            bf sqh[NH], sk = bf_mul(sx, sc[7]);
+            int16_t *S16 = tab;                             /* pages 0..3: [t][h] */
+            uint16_t *list = (uint16_t *)(tab + 4 * 128);   /* pages 4..6 */
             for (h = 0; h < NH; h++) {
-                for (d = 0; d < HD; d++) tmp[d] = aq[h * HD + d];
-                sqh[h] = quant8(tmp, qh, HD);
-                for (d = 0; d < HD; d++) qi[d * NH + h] = qh[d];
+                uint16_t mx = abs_max16(aq + h * HD), mm = mx;   /* < 16384 */
+                int sh = 0;
+                if (mx == 0) mm = 1;
+                while (mm < 16384) { mm <<= 1; sh++; }
+                quant16(aq + h * HD, qi + h, sh, divu16(127UL * 32768UL + (mm >> 1), mm));
+                sqh[h] = bf_div(bf_from(mx, 0), bf127);
             }
             PT(4);
-            scores4(K, qi, S32, pos + 1);
+            scores4(K, qi, S16, pos + 1);
             PT(5);
             for (h = 0; h < NH; h++) {
                 /* score Q8 = q.k * s_q * S_k / 4 * 256; |q.k| <= 258,064, q.k >> 3 fits in 16 bits */
-                scale_t fs = make_scale(bf_shift(bf_mul(bf_mul(sqh[h], sc[0]), bf_mul(sx, sc[7])), 6 + 3));
-                int32_t zmax = -2147483647L, *s = S32 + h;
-                uint16_t *pph = PP + h * SEQ;
-                for (t = 0; t <= pos; t++, s += NH) {
-                    int32_t zz = APPLY(*s >> 3, fs);
-                    *s = zz;
-                    if (zz > zmax) zmax = zz;
-                }
-                uint32_t sum = 0;
-                s = S32 + h;
-                for (t = 0; t <= pos; t++, s += NH) {
-                    uint32_t n = (uint32_t)(zmax - *s) >> 2;          /* 1/64 nat */
-                    uint16_t p = n >= ATTN_CUTOFF ? 0 : (uint16_t)(mulu16(m->expa[n >> 6], m->expb[n & 63]) >> 16);
-                    pph[t] = p;
-                    sum += p;
-                }
+                scale_t fs = make_scale(bf_shift(bf_mul(bf_mul(sqh[h], sc[0]), sk), 6 + 3));
+                soft_t k;
+                k.expa = m->expa;
+                k.expb = m->expb;
+                k.m = fs.m;
+                k.sh = fs.sh;
+                k.zmax = (muls16(max_s4(S16 + h, pos + 1), fs.m) + fs.rnd) >> fs.sh;
+                k.thr = threshold(k.zmax, &fs);
+                uint32_t sum = soft_list(S16 + h, list, pos + 1, &k);
                 PT(5);
                 bf R = bf_div(bf_from(256, 0), bf_from(sum, 0));
-                sum_v(V, pph, num, pos + 1);
-                for (d = 0; d < HD; d++)
-                    o32[h * HD + d] = apply32(num[d], R);      /* o_real = o32 * S_v / 128 */
+                sum_v(V, list, num);
+                scale_num(num, o32 + h * HD, R.m, -R.e);       /* o_real = o32 * S_v / 128 */
                 PT(6);
             }
         }
-        bf so = bf_shift(bf_mul(quant8(o32, xq, D), sc[8]), -7);
+        bf so = bf_shift(bf_mul(quant8(o32, xq, D, abs_max(o32, D)), sc[8]), -7);
         PT(1);
         tab_t4(xq, tab, G64);
         PT(2);
         mv_t4_g16(S->wo, ao, tab, D);
         PT(3);
         scale_t fo = make_scale(bf_shift(bf_mul(sc[3], so), 12));
-        for (i = 0; i < D; i++) x[i] += APPLY(ao[i], fo);
+        add_scaled(x, ao, &fo);
 
         /* FFN */
         sx = rmsnorm_q8(x, S->g_ffn, xq);
@@ -385,16 +387,9 @@ void engine_step(model_t *m, int token, int pos, int16_t *logit)
         mv_t4_g16(S->w3, h3, tab, FF);
         PT(3);
         scale_t f1 = make_scale(bf_shift(bf_mul(sc[4], sx), 10));
-        for (i = 0; i < FF; i++) {
-            int16_t a = sat16(APPLY(h1[i], f1));               /* Q10 */
-            int32_t hh = (a < -8192 ? -8192 : (a > 8191 ? 8191 : a)) + 8192;
-            int j = (int)(hh >> 7), fr = (int)(hh & 127);
-            int32_t sg = m->sigm[j] + (muls16((int16_t)(m->sigm[j + 1] - m->sigm[j]), (int16_t)fr) >> 7);
-            int16_t silu = (int16_t)((muls16(a, (int16_t)sg) + 16384) >> 15);
-            u_tmp[i] = muls16(silu, h3[i]);
-        }
+        uint32_t mu = silu_pass(h1, h3, u_tmp, m->sigm, &f1);
         PT(7);
-        bf sg = bf_shift(bf_mul(bf_mul(quant8(u_tmp, xq, FF), sc[6]), sx), -10);
+        bf sg = bf_shift(bf_mul(bf_mul(quant8(u_tmp, xq, FF, mu), sc[6]), sx), -10);
         PT(1);
         tab_t4(xq, tab, G96);
         PT(2);
@@ -405,37 +400,30 @@ void engine_step(model_t *m, int token, int pos, int16_t *logit)
         mv_t4_g24_add(S->w2b, ao, tab, D);
         PT(3);
         scale_t f2 = make_scale(bf_shift(bf_mul(sc[5], sg), 12));
-        for (i = 0; i < D; i++) x[i] += APPLY(ao[i], f2);
+        add_scaled(x, ao, &f2);
         PT(7);
     }
 
-    /* classifier: int4 embedding in bit planes, 32 tokens at a time */
-    {
+    /* classifier: int4 embedding in bit planes */
+    if (logit) {
         bf sx = rmsnorm_q8(x, m->g_fin, xq);
         PT(1);
-        for (i = D; i < 7 * G7C; i++) xq[i] = 0;
         tab7(xq, tab, G7C);
+        {   /* page 9: input 63 times its nibble; + 8064 undoes the offset of tab7 (9 * 896 * (8 - 4 - 2 - 1)) */
+            int16_t *t = tab + G7C * 128, v = 8064;
+            for (i = 0; i < 8; i++) { t[i] = v; t[i + 8] = (int16_t)(v - 8 * xq[63]); v = (int16_t)(v + xq[63]); }
+        }
         PT(8);
         /* logit Q8 = s * m_j * 2^exp * s_x * 256 = (s >> 1) * t_j * 2^(e + 15), t_j = m_j * fl.m >> 15 */
         bf fl = bf_mul(sx, bf_from(1, m->emb_exp + 1 + 8));
         scale_t ft;
+        ft.m = fl.m;
         ft.sh = (int16_t)(-(fl.e + 15));
         if (ft.sh < 1) ft.sh = 1;
         if (ft.sh > 30) ft.sh = 30;
         ft.rnd = 1L << (ft.sh - 1);
-        int c, r;
-        for (c = 0; c < NV / 32; c++) {
-            sums7_g10(m->emb + (uint32_t)c * 32 * 4 * G7C, partial, tab, 32 * 4);
-            PT(9);
-            for (r = 0; r < 32; r++) {
-                const int16_t *P = partial + r * 4;
-                int32_t s = (int32_t)P[0] + 2 * (int32_t)P[1] + 4 * (int32_t)P[2] - 8 * (int32_t)P[3];
-                int j = c * 32 + r;
-                int16_t tj = (int16_t)((muls16(m->emb_sc[j], fl.m) + 16384) >> 15);
-                logit[j] = sat16((muls16((int16_t)(s >> 1), tj) + ft.rnd) >> ft.sh);
-            }
-            PT(10);
-        }
+        classify(m->emb, m->emb_sc, logit, tab, &ft);
+        PT(9);
     }
 }
 
@@ -451,7 +439,7 @@ static uint32_t xorshift(uint32_t *s)
     return v;
 }
 
-/* the logits become the weights (uint16) in place: exp((l - lmax) / T), 0 beyond 16 nats */
+/* the logits become the weights (uint16) in place: exp((l - lmax) / T), 0 beyond 11.1 nats */
 int engine_sample(const model_t *m, int16_t *logit, uint32_t *state)
 {
     int j, arg = 0;
@@ -459,11 +447,17 @@ int engine_sample(const model_t *m, int16_t *logit, uint32_t *state)
     for (j = 1; j < NV; j++) if (logit[j] > lmax) { lmax = logit[j]; arg = j; }
     if (m->inv_temp <= 0) return arg;
     uint32_t sum = 0;
-    for (j = 0; j < NV; j++) {
-        uint32_t n = mulu16((uint16_t)(lmax - logit[j]), (uint16_t)m->inv_temp) >> 10;   /* 1/64 nat */
-        uint16_t p = n >= 1024 ? 0 : (uint16_t)(mulu16(m->expa[n >> 6], m->expb[n & 63]) >> 16);
-        logit[j] = (int16_t)p;
-        sum += p;
+    /* from n = 710 (1/64 nat) on the weight is 0: first distance from the maximum where that happens */
+    uint16_t far = divu16(710UL * 1024 + (uint16_t)m->inv_temp - 1, (uint16_t)m->inv_temp);
+    int16_t *q = logit;
+    for (j = NV; j--; q++) {
+        uint16_t d = (uint16_t)(lmax - *q), p = 0;
+        if (d < far) {
+            uint16_t n = (uint16_t)(mulu16(d, (uint16_t)m->inv_temp) >> 10);
+            p = (uint16_t)(mulu16(m->expa[n >> 6], m->expb[n & 63]) >> 16);
+            sum += p;
+        }
+        *q = (int16_t)p;
     }
     uint32_t r = xorshift(state) % sum;
     for (j = 0; j < NV; j++) {
@@ -494,17 +488,18 @@ int engine_story(model_t *m, int max_steps, void (*emit)(const uint8_t *p, int l
     for (pos = 0; pos < max_steps; pos++) {
         if (prev >= 0) {
             p = engine_piece(m, tok, &len);
-            if (prev == 1 && len && p[0] == ' ') { p++; len--; }
+            if (prev == BOS && len && p[0] == ' ') { p++; len--; }
             emit(p, len);
         }
-        engine_step(m, tok, pos, logit);
+        engine_step(m, tok, pos, pos + 1 < m->n_prompt ? 0 : logit);     /* the prompt needs no logits */
         P0();
         int next = pos + 1 < m->n_prompt ? m->prompt[pos + 1] : engine_sample(m, logit, &state);
         PT(11);
         if (step) step(pos, next);
         prev = tok;
         tok = next;
-        if (tok == 1) return pos + 1;          /* BOS: the story is over */
+        if (tok == BOS) return pos + 1;          /* BOS: the story is over */
+        if (tok == m->stop && pos + 1 >= m->n_prompt) { pos++; break; }
     }
     p = engine_piece(m, tok, &len);
     emit(p, len);

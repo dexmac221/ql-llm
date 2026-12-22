@@ -1,0 +1,17 @@
+10 REMark QL-LLM - start with: LRUN mdv4_boot
+20 MODE 4:WINDOW 512,256,0,0:PAPER 0:INK 4:CLS
+30 d=4
+40 PRINT "QL-LLM: loading the model..."
+50 a=RESPR(76300)
+60 LBYTES "mdv"&d&"_qlllm_bin",a
+70 REPeat stories
+80 WINDOW 512,20,0,60:PAPER 0:INK 4:CLS
+85 REPeat keys:IF INKEY$(#1)="" THEN EXIT keys
+90 PRINT "Begin a story, or ask Lily's mom a question?   (ENTER = Once upon a time)"
+100 INPUT p$
+110 IF LEN(p$)>60 THEN p$=p$(1 TO 60)
+120 POKE_W a+28,LEN(p$)
+125 IF LEN(p$)=0 THEN GO TO 140
+130 FOR i=1 TO LEN(p$):POKE a+29+i,CODE(p$(i))
+140 CALL a,d
+150 END REPeat stories

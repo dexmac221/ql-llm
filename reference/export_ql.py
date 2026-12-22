@@ -2,7 +2,7 @@
 """export_ql.py - from the B3 checkpoint to the model file for the QL (and for the PC reference).
 
 Writes two files with the same content: <base>_be.bin (big-endian, for the 68008) and <base>_le.bin (PC).
-Format (engine.h mirrors it, version 1):
+Format (engine.h mirrors it, version 2; token numbers are positions in KEEP):
     "QLLM", u16 version, u16 n_sections, u32 offset[n_sections] (from the start of the file)
     sections: 0 PROMPT  u16 n, u16 token[n]
               1 PHASE   u32[8]   RoPE: turns per position in Q24
@@ -12,11 +12,15 @@ Format (engine.h mirrors it, version 1):
               5 SIGM    i16[130] sigmoid on [-8, 8] in steps of 1/8, 129 entries Q15 (+1)
               6 PARAM   u32 seed, i16 inv_temp (Q8), i16 common exponent of the embedding scales
               7 GFIN    i16[64]  final norm gains, Q14
-              8 EMB     u8[512*4*10]  int4 embedding as bit planes: per row 4 planes x 10 groups of 7, masks x2
-              9 EMBSC   i16[512] scale per row (mantissa; value = m * 2^common exponent)
+              8 EMB     u8[228*37]  int4 embedding: per row planes 3,2,1,0 x 9 groups of 7 (masks x2), then
+                        2 * nibble of input 63
+              9 EMBSC   i16[229] scale per row (mantissa; value = m * 2^common exponent), 0 at the end
              10 VOCAB   per token: u8 length + bytes (already decoded: real spaces, raw bytes)
              11+l LAYER l: see LAYER below
-Ternary weights "t4": 4 trits per byte, b = sum (t_i + 1) * 3^i (i = 0 is the lowest input), byte = 2b (0..160).
+Ternary weights "t4": 4 trits per byte, u_i = t_i + 1: lo = u_0 + 3 u_1, hi = u_2 + 3 u_3, byte = 2 (10 hi + lo).
+KEEP: of the 512 tokens, 284 appear fewer than 1,000 times in the 1.85 billion training tokens (3.6 per million
+in all: raw bytes, rare symbols) and get weight 0 at every sampling step of the validation set. They are left out:
+same text, 13 KB less and less than half the classifier.
 Scales "bf": i16 m, i16 e, value = m * 2^e, m in [16384, 32767].
 
 Usage: python3 export_ql.py ckpt.pt data/tok512.vocab val.bin out_base --prompt 1,403,... [--temp 0.6] [--seed 42]
@@ -29,7 +33,8 @@ from sim_quant import forward_sim
 import quantize
 
 D, NL, NH, HD, KVD, FF, NV, SEQ = 64, 4, 4, 16, 16, 192, 512, 128
-G64, G96, G7C = 16, 24, 10
+G64, G96, G7C = 16, 24, 9
+KEEP = [1, 13] + list(range(259, 485))          # BOS, newline, the pieces up to 'é'
 LAYER = [("GATT", 128), ("GFFN", 128), ("SC", 36), ("WQ", D * G64), ("WK", KVD * G64), ("WV", KVD * G64),
           ("WO", D * G64), ("W1", FF * G64), ("W3", FF * G64), ("W2A", D * G96), ("W2B", D * G96)]
 
@@ -49,23 +54,23 @@ def t4(q):
     r, n = q.shape
     assert n % 4 == 0
     t = (q + 1).astype(np.int64).reshape(r, n // 4, 4)
-    b = t[:, :, 0] + 3 * t[:, :, 1] + 9 * t[:, :, 2] + 27 * t[:, :, 3]
+    b = t[:, :, 0] + 3 * t[:, :, 1] + 10 * (t[:, :, 2] + 3 * t[:, :, 3])
     return (2 * b).astype(np.uint8).tobytes()
 
 
 def planes(q4):
-    """q4: (512, 64) integers in [-8, 7] -> 512 x 4 x 10 masks (x2)"""
+    """q4: (rows, 64) integers in [-8, 7] -> per row 4 x 9 masks (x2), planes 3 to 0, then 2 * nibble of input 63"""
     u = (q4.astype(np.int64) & 15)
     out = bytearray()
     for r in range(u.shape[0]):
-        for p in range(4):
+        for p in (3, 2, 1, 0):
             for g in range(G7C):
                 m = 0
                 for k in range(7):
-                    i = 7 * g + k
-                    if i < u.shape[1] and (u[r, i] >> p) & 1:
+                    if (u[r, 7 * g + k] >> p) & 1:
                         m |= 1 << k
                 out.append(m << 1)
+        out.append(2 * int(u[r, 63]))
     return bytes(out)
 
 
@@ -82,7 +87,7 @@ def vocab(path):
         pieces.append(b)
     assert len(pieces) == NV, len(pieces)
     out = bytearray()
-    for b in pieces:
+    for b in (pieces[t] for t in KEEP):
         assert len(b) < 256
         out.append(len(b)); out += b
     return bytes(out)
@@ -104,7 +109,7 @@ def calibrate_kv(m, data, n=64):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ckpt"); ap.add_argument("vocab"); ap.add_argument("val"); ap.add_argument("out")
-    ap.add_argument("--prompt", required=True, help="comma-separated tokens, BOS included")
+    ap.add_argument("--prompt", required=True, help="comma-separated tokens of the 512-entry tokenizer, BOS included")
     ap.add_argument("--temp", type=float, default=0.6)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--sequences", type=int, default=128, help="validation sequences for the reference")
@@ -115,7 +120,7 @@ def main():
     data = np.memmap(a.val, dtype=np.uint16, mode="r")
     kv = calibrate_kv(m, data)
 
-    prompt = [int(x) for x in a.prompt.split(",")]
+    prompt = [KEEP.index(int(x)) for x in a.prompt.split(",")]
     sec = {}
     sec[0] = [("H", len(prompt))] + [("H", t) for t in prompt]
     sec[1] = [("I", round((1.0 / (10000.0 ** (2 * i / HD))) / (2 * math.pi) * 2 ** 24)) for i in range(HD // 2)]
@@ -131,8 +136,8 @@ def main():
     assert msc.max() <= 32767 and msc.min() > 0
     sec[6] = [("I", a.seed), ("h", round(256 / a.temp)), ("h", emb_exp)]
     sec[7] = [("h", round(v * 16384)) for v in m.norm.weight.detach().tolist()]
-    sec[8] = planes(q4)
-    sec[9] = [("h", int(v)) for v in msc]
+    sec[8] = planes(q4[KEEP])
+    sec[9] = [("h", int(v)) for v in msc[KEEP]] + [("h", 0)]
     sec[10] = vocab(a.vocab)
     report = []
     for li, L in enumerate(m.layers):
@@ -171,7 +176,7 @@ def main():
             bodies.append(c)
         n = len(bodies)
         pos = 8 + 4 * n
-        head = b"QLLM" + struct.pack(order + "HH", 1, n)
+        head = b"QLLM" + struct.pack(order + "HH", 2, n)
         offsets = []
         for c in bodies:
             offsets.append(pos); pos += len(c)
@@ -185,7 +190,10 @@ def main():
     rng = np.random.default_rng(2)
     idx = rng.integers(0, len(data) - SEQ - 1, a.sequences)
     block = np.stack([data[i:i + SEQ + 1] for i in idx]).astype("<u2")
-    block.tofile(f"{a.out}_val.bin")
+    new = np.full(NV, 65535, dtype=np.int64)
+    new[KEEP] = np.arange(len(KEEP))
+    assert (new[block] < 65535).all(), "a validation token is not in KEEP"
+    new[block].astype("<u2").tofile(f"{a.out}_val.bin")
     X = torch.tensor(block[:, :SEQ].astype(np.int64)); Y = torch.tensor(block[:, 1:].astype(np.int64))
     with torch.no_grad():
         for name, kw in (("floating point", dict(a_in=0, a_g=0, kv=None, a_q=0)),

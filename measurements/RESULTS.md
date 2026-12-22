@@ -63,19 +63,27 @@ Per group of 7 weights: 12 bytes of code + 2 of masks + 4 of table = 18 bytes �
 in line with the ~11 cycles per byte measured before. Estimate for one B3 token (188,416 weights, 4 layers):
 matrices ~4.9 M cycles + tables ~2.1 M = **~7 M cycles ≈ 0.93 s**, before classifier, attention and norms.
 
-## Model
+## The reference story on the real QL (22 Dec) — **QL**
 
-(to do: parameters, bytes, validation loss against Karpathy's 260K, 1.297)
+Read off the screen by dexmac at the end of the run (stock QL, JS ROM, vDrive QL, `LRUN mdv4_boot`, ENTER alone):
 
-## Text and md5
+| what | QL | sQLux `--speed 1` | PC |
+|---|---|---|---|
+| steps | 128 | 128 | 128 |
+| crc of the text | **1292376746** | 1292376746 | 1292376746 (md5 beaa75e0369032242b273f00ae2154c9) |
+| seconds per step | **1.56** | 1.56 | |
+| total | **199.2 s** (9,960-9,964 frames: the program truncates to 0.1 s) | 199.3 s (9,966 frames) | |
 
-(to do)
+- **The text written by the real QL is identical to the PC's**, and the emulator's timing holds over a whole run:
+  2 to 6 frames of difference out of 9,966 (less than 0.1%). 1.56 s per token = 0.64 tokens per second.
+- One run. Still missing: a second run, the per-step times (`times_txt`), and whether the files were written on the
+  cartridge.
+- **Typed questions are not confirmed on the real QL.** One attempt ("Where is the cat?") gave a crc different from the
+  expected 1689160379. The text was probably typed with a space before the question mark, which gives another answer on
+  the PC too (crc 2089927020), but the crc shown by the QL was not written down, so this is not verified.
+- The model (parameters, bytes, loss) is in the B3 section below.
 
-## Seconds per token on the real QL
-
-(to do: median over several runs)
-
-## The complete B3 engine (20 Dec, evening) — sQLux with contention, waiting for the real QL
+## The complete B3 engine (20 Dec, evening) — sQLux with contention
 
 | what | value | where |
 |---|---|---|
@@ -89,3 +97,67 @@ matrices ~4.9 M cycles + tables ~2.1 M = **~7 M cycles ≈ 0.93 s**, before clas
 
 Per-section profiles in `measurements/profiles/`; the final screen in
 `measurements/20261220_screen_story_sqlux.png`.
+
+## Typed prompts and questions (22 Dec) — sQLux; not confirmed on the real QL (see above)
+
+| what | value |
+|---|---|
+| tokenizer against SentencePiece | 185,533 texts (85,533 from TinyStories, 100,000 random), 0 different |
+| 7 prompts (standard story, typed beginnings, questions) × 6 sessions, full speed | 42 texts out of 42 identical to the PC |
+| "Where is the cat?" (37 steps, 25 prompt tokens), `--speed 1` | 2,167 frames = **43.3 s**, crc 1689160379 = PC |
+| reference story, `--speed 1` | 9,966 frames = 199.3 s = 1.56 s/step, same md5 |
+| binary, RESPR | 75,180 B, 76,300: 10,740 B left on the real QL |
+
+- Typed on the emulated keyboard with the real boot file: `measurements/20261222_question_sqlux.png`.
+- **A fault found and fixed**: with a second run started right after the first, 1 story in 3 came out different. The
+  microdrive driver works from the 50 Hz interrupt after the file is closed; when a write failed it printed "bad or
+  changed medium" on `#0`, over the kernel tables. The program now waits for the microdrive to stop before computing and
+  before returning to SuperBASIC.
+- **Correction to 21 Dec**: this version of sQLux does not emulate microdrive *writes*. The files "written" on `mdv1_` were
+  read back from QDOS's buffers in RAM, not from the cartridge. The only proof of real writes is `risultati_txt`,
+  written by the test program on the real QL on 20 Dec.
+
+## Faster engine (21 Dec, evening) — sQLux with contention (confirmed on the real QL on 22 Dec, see above)
+
+Same story (md5 beaa75e0369032242b273f00ae2154c9), same loss (1.7762). All logits of the 16,384 validation steps
+are identical to the previous engine's for the tokens kept.
+
+| what | before | now |
+|---|---|---|
+| 128 steps | 18,585 frames = 372 s = 2.90 s/step | **9,966 = 199.3 s = 1.56 s/step** (first ~1.1 s, last ~2 s) |
+| model file | 71,924 B | **58,740 B** |
+| RESPR | 83,600 | **74,200**: 12,840 B left on the real QL (87,040 free) |
+| files on `mdv1_` with that memory (sQLux) | not created | created, md5 correct **when read back from RAM** (see 22 Dec) |
+
+Profile without masking the interrupt (frames; first 40 steps for the comparison, then all 128):
+
+| section | before, 40 | now*, 40 | now, 128 |
+|---|---|---|---|
+| embedding+RoPE | 43 | 10 | 51 |
+| norms, quantization | 662 | 310 | 932 |
+| t4 tables | 696 | 400 | 1,284 |
+| t4 products | 1,097 | 1,092 | 3,433 |
+| RoPE, KV, q | 223 | 133 | 374 |
+| scores, softmax | 409 | 339 | 2,517 |
+| sum of V | 341 | 206 | 1,220 |
+| scales, SiLU | 456 | 274 | 766 |
+| classifier with its tables and logits | 762 | 215 | 725 |
+| sampling | 142 | 59 | 130 |
+| **total** | **4,831** | **3,038** | **11,432** |
+
+\* first version of the new kernels, before the last refinements.
+
+Where the time went:
+- **The 50 Hz interrupt of QDOS takes ~13% of the CPU**: 16,000 passes of the calibration loop take 39 s with it
+  and 34 s with interrupts masked. The engine masks them while it computes and lets them in at every token.
+  The time is taken from the ZX8302 seconds counter.
+- **284 of the 512 tokens are never chosen**: fewer than 1,000 occurrences each in 1.85 billion training tokens
+  (3.6 per million in all), sampling weight 0 in every validation step. They are not in the model file any more.
+- Norms, quantization, SiLU, RoPE and softmax moved from C to assembly; tables written with `movem`.
+
+End to end from the emulated cartridge (`LRUN`, 87,040 B free as on the real QL): 9,966 again, crc 1292376746 on
+the screen, `story_txt` and `times_txt` read back from `mdv1_` with the right md5
+(`measurements/20261221_fast_engine_sqlux.png`).
+
+Checks: `bench_t4` compares every assembly kernel with its C twin on random data (0 errors; a rounding broken on
+purpose gives 98); no odd-address access in a whole story, counted by an sQLux build that logs them.

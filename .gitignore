@@ -21,5 +21,6 @@ model/runs/*/out/
 
 # private
 CLAUDE.md
-backup_it_20261221.tar.gz
-sd/card_backup_20261220/
+backup_*.tar.gz
+sd/card_backup_*/
+drafts/

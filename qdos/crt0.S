@@ -9,6 +9,8 @@
 |  +20  .word 1 if already relocated
 |  +22  .word reserved
 |  +24  "QLLM"
+|  +28  .word length of the text typed by the user (0 = none), POKEd by the boot file before CALL
+|  +30  62 bytes for that text
         .section .text.start,"ax"
         .globl  _start
 _start:
@@ -16,6 +18,8 @@ _start:
         .long   0, 0, 0, 0
         .word   0, 0
         .ascii  "QLLM"
+        .globl  typed
+typed:  .space  64
 entry:
         movem.l %d1-%d7/%a0-%a6,-(%sp)
         lea     _start(%pc),%a2

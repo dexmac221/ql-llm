@@ -45,3 +45,7 @@ wq+wk+wv (96 rows), w1+w3 (2 × FFN rows); worse for wo (64) and w2 (64 rows, FF
 - Candidate 1 measured first (`gen_kernels.py`, `bench.c`): 26.8 cycles/weight (192×64), 24.4 (64×192).
 - The engine uses **4 trits per byte** ("t4", 2.0 bits per weight, 81-entry tables): 21.9 cycles/weight
   (`bench_t4.c`); candidate 1 (groups of 7) is kept for the bit-plane classifier.
+- 21 Dec: tables written a row at a time with `movem.l d1-d5,-(a1)` after one `add.l`/`sub.l` per register
+  (two entries each): 105,000 → 64,900 cycles for 16 groups. The rows are 10 entries apart, so a weight byte is
+  2 (10 hi + lo). Products: the offset sits in the table of group 0, rows unrolled by 4: 20.7 cycles/weight.
+- Every kernel has a C twin in `reference/kernels_c.c`; `bench_t4.c` compares them all on random data.

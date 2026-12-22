@@ -16,6 +16,7 @@
 
 long q_open(const char *name, long mode, long *channel);   /* C name, converted to a QDOS string */
 long q_close(long channel);
+long q_delete(const char *name);                          /* IO.DELET */
 long q_write(long channel, const char *buf, uint16_t n);  /* IO.SSTRG, infinite timeout */
 long q_read(long channel, char *buf, uint16_t n, uint16_t *got); /* IO.FSTRG */
 long q_load(long channel, void *dest, long n);            /* FS.LOAD: the whole file in one go */
@@ -29,9 +30,15 @@ void tic_start(void);
 void tic_stop(void);
 extern volatile uint32_t tic;
 
+/* 50 Hz interrupt on/off, and a clock that does not need it */
+void int_off(void);
+void int_on(void);
+uint32_t rtc(void);
+
 /* startup (crt0.S) */
 extern uint32_t program_base;     /* load address (the one from RESPR) */
 extern long param_d1;             /* CALL a,k -> k */
+extern const uint8_t typed[];     /* length word + text, written by the boot file */
 
 /* text */
 void q_print(long channel, const char *s);

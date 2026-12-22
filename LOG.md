@@ -132,3 +132,31 @@
   names). Checked after the conversion: exported model bytes identical, PC md5 and loss unchanged (1.7762),
   object code of every QL program identical apart from strings, sQLux run from sd/QLLLM_ENGINE.MDV gives the
   same md5. qlllm_bin is now 81,600 B, RESPR(83,488).
+
+### captions, boot file, faster engine (21 Dec, afternoon-evening)
+- First full run on the real QL (dexmac): the story appears, the cache bands grow. The final timing line has not
+  been read yet. No file was written on `mdv4_`: with ~3.4 KB left after RESPR(83600) the QDOS microdrive driver
+  cannot open a new file (same behaviour in sQLux; it needs about 4 KB).
+- Added: `boot` file (`LRUN mdv4_boot`), captions on the screen, CRC-32 of the story in the final line
+  (1292376746 = PC).
+- Pitfall: with 3-byte records gcc merged two byte loads into a word load at an odd address. The 68008 raises an
+  address error there; in sQLux the ROM's handler let the program go on with a wrong value, and the story came
+  out different. The md5 caught it. A copy of sQLux that logs address errors now counts 0 in a whole story.
+- **Faster engine: 372 → 199 s for the 128 steps in sQLux, same md5.** What did it: the 284 tokens that are never
+  chosen left out of the model (-13 KB, less than half the classifier), the 50 Hz interrupt masked while the
+  model computes (-13%), norms/quantization/SiLU/RoPE/softmax in assembly (`qdos/kernels_hand.S`), tables written
+  with `movem`, engine.c at -O2. Model format version 2 (`export_ql.py` rebuilds the same bytes from the checkpoint).
+- RESPR is now 74,200: 12.8 KB stay free, and QDOS can create the story and times files again (sQLux does not write
+  the cartridge itself: see 22 Dec).
+- Not on the real QL yet.
+
+### typed prompts and questions (22 Dec)
+- dexmac asked to be able to ask a question. Added `reference/prompt.c` (tokenizer + scene around a question, same C on
+  PC and QL) and a loop in `sd/boot` with `INPUT`; the text is POKEd into the header of the binary (a+28).
+- Tried on the PC first: with the bare question the model goes on with the story; inside "Lily asked her mom, ..." it
+  writes a short reply that can be stopped at the closing quotation mark. The content is unrelated to the question.
+- Fault found while repeating runs, and sQLux does not write microdrives: see `measurements/RESULTS.md`. It was found
+  with a copy of sQLux that compares memory and registers before and after every interrupt.
+- **On the real QL (22 Dec, dexmac)**: ENTER alone, `128 steps in 199.2 s`, **1.56 s/step, crc 1292376746**. Same text as the PC,
+  sQLux had given 199.3 s. One question tried on the real QL: crc
+  different from the expected one, probably a space typed before the `?` (not verified; dexmac: leave it).

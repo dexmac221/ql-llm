@@ -38,6 +38,8 @@ $(B)/bench.elf: $(COMMON) $(B)/bench.o $(B)/kernels_gen.o ql.ld
 MODEL_FILE ?= ../reference/build/b3_be.bin
 REF = ../reference
 $(B)/engine.o: $(REF)/engine.c $(REF)/engine.h | $(B)
+	$(CC) $(CFLAGS) -c $< -o $@
+$(B)/prompt.o: $(REF)/prompt.c $(REF)/engine.h | $(B)
 	$(CC) $(CFLAGS) -Os -c $< -o $@
 $(B)/kernels_c.o: $(REF)/kernels_c.c $(REF)/engine.h | $(B)
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -46,33 +48,37 @@ $(B)/qlllm.o: qlllm.c qdos.h $(REF)/engine.h | $(B)
 $(B)/model_data.o: model_data.S $(MODEL_FILE) | $(B)
 	$(CC) $(ASFLAGS) -DMODEL_FILE='"$(MODEL_FILE)"' -c $< -o $@
 # qlllm_c: kernels in C (slow, to check the bits); qlllm: kernels in assembly
-$(B)/qlllm_c.elf: $(COMMON) $(B)/qlllm.o $(B)/engine.o $(B)/kernels_c.o $(B)/model_data.o ql.ld
-	$(LD) -q -z noexecstack --no-warn-rwx-segments -T ql.ld $(COMMON) $(B)/qlllm.o $(B)/engine.o $(B)/kernels_c.o $(B)/model_data.o -o $@ -Map $(B)/qlllm_c.map
+$(B)/qlllm_c.elf: $(COMMON) $(B)/qlllm.o $(B)/engine.o $(B)/prompt.o $(B)/kernels_c.o $(B)/model_data.o ql.ld
+	$(LD) -q -z noexecstack --no-warn-rwx-segments -T ql.ld $(COMMON) $(B)/qlllm.o $(B)/engine.o $(B)/prompt.o $(B)/kernels_c.o $(B)/model_data.o -o $@ -Map $(B)/qlllm_c.map
 $(B)/kernels_engine.S: gen_kernels.py | $(B)
 	python3 gen_kernels.py $@ engine
+$(B)/kernels_hand.o: kernels_hand.S | $(B)
+	$(CC) $(ASFLAGS) -c $< -o $@
 $(B)/kernels_engine.o: $(B)/kernels_engine.S
 	$(CC) $(ASFLAGS) -c $< -o $@
-$(B)/qlllm.elf: $(COMMON) $(B)/qlllm.o $(B)/engine.o $(B)/kernels_engine.o $(B)/model_data.o ql.ld
-	$(LD) -q -z noexecstack --no-warn-rwx-segments -T ql.ld $(COMMON) $(B)/qlllm.o $(B)/engine.o $(B)/kernels_engine.o $(B)/model_data.o -o $@ -Map $(B)/qlllm.map
+$(B)/qlllm.elf: $(COMMON) $(B)/qlllm.o $(B)/engine.o $(B)/prompt.o $(B)/kernels_engine.o $(B)/kernels_hand.o $(B)/model_data.o ql.ld
+	$(LD) -q -z noexecstack --no-warn-rwx-segments -T ql.ld $(COMMON) $(B)/qlllm.o $(B)/engine.o $(B)/prompt.o $(B)/kernels_engine.o $(B)/kernels_hand.o $(B)/model_data.o -o $@ -Map $(B)/qlllm.map
 
-# t4 kernel bench: assembly against C (kernels_c.c with renamed symbols)
-RENAME = -Dtab_t4=c_tab_t4 -Dmv_t4_g16=c_mv_t4_g16 -Dmv_t4_g24=c_mv_t4_g24 -Dmv_t4_g24_add=c_mv_t4_g24_add \
-         -Dtab7=c_tab7 -Dsums7_g10=c_sums7_g10 -Dscores4=c_scores4 -Dsum_v=c_sum_v
+# bench of the engine kernels: assembly against C (kernels_c.c with every symbol prefixed by c_)
+KERNELS = tab_t4 mv_t4_g16 mv_t4_g24 mv_t4_g24_add tab7 classify embed_row or_abs \
+          norm_pass abs_max quant_pass abs_max16 quant16 rotate kv_store scores4 \
+          max_s4 soft_list sum_v scale_num silu_pass add_scaled
+RENAME = $(foreach k,$(KERNELS),-D$(k)=c_$(k))
 $(B)/kernels_c_ren.o: $(REF)/kernels_c.c $(REF)/engine.h | $(B)
 	$(CC) $(CFLAGS) $(RENAME) -c $< -o $@
 $(B)/bench_t4.o: bench_t4.c qdos.h $(REF)/engine.h | $(B)
 	$(CC) $(CFLAGS) -c $< -o $@
-$(B)/bench_t4.elf: $(COMMON) $(B)/bench_t4.o $(B)/kernels_gen.o $(B)/kernels_c_ren.o ql.ld
-	$(LD) -q -z noexecstack --no-warn-rwx-segments -T ql.ld $(COMMON) $(B)/bench_t4.o $(B)/kernels_gen.o $(B)/kernels_c_ren.o -o $@ -Map $(B)/bench_t4.map
+$(B)/bench_t4.elf: $(COMMON) $(B)/bench_t4.o $(B)/kernels_engine.o $(B)/kernels_hand.o $(B)/kernels_c_ren.o ql.ld
+	$(LD) -q -z noexecstack --no-warn-rwx-segments -T ql.ld $(COMMON) $(B)/bench_t4.o $(B)/kernels_engine.o $(B)/kernels_hand.o $(B)/kernels_c_ren.o -o $@ -Map $(B)/bench_t4.map
 
 # with the per-section profile (-DPROFILE): qlllm_p, only PROFILE_STEPS steps
 PROFILE_STEPS ?= 40
 $(B)/engine_p.o: $(REF)/engine.c $(REF)/engine.h | $(B)
-	$(CC) $(CFLAGS) -Os -DPROFILE -c $< -o $@
+	$(CC) $(CFLAGS) -DPROFILE -c $< -o $@
 $(B)/qlllm_p.o: qlllm.c qdos.h $(REF)/engine.h | $(B)
 	$(CC) $(CFLAGS) -Os -DPROFILE -DSTEPS=$(PROFILE_STEPS) -c $< -o $@
-$(B)/qlllm_p.elf: $(COMMON) $(B)/qlllm_p.o $(B)/engine_p.o $(B)/kernels_engine.o $(B)/model_data.o ql.ld
-	$(LD) -q -z noexecstack --no-warn-rwx-segments -T ql.ld $(COMMON) $(B)/qlllm_p.o $(B)/engine_p.o $(B)/kernels_engine.o $(B)/model_data.o -o $@ -Map $(B)/qlllm_p.map
+$(B)/qlllm_p.elf: $(COMMON) $(B)/qlllm_p.o $(B)/engine_p.o $(B)/prompt.o $(B)/kernels_engine.o $(B)/kernels_hand.o $(B)/model_data.o ql.ld
+	$(LD) -q -z noexecstack --no-warn-rwx-segments -T ql.ld $(COMMON) $(B)/qlllm_p.o $(B)/engine_p.o $(B)/prompt.o $(B)/kernels_engine.o $(B)/kernels_hand.o $(B)/model_data.o -o $@ -Map $(B)/qlllm_p.map
 
 clean:
 	rm -rf $(B)

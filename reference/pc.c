@@ -1,5 +1,7 @@
 /* pc.c - the reference on the PC: same arithmetic as the QL.
    pc model_le.bin generate [max_tokens]     -> the story on stdout (bytes identical to the QL's)
+   pc model_le.bin ask "text"                -> the same after typing that text on the QL
+   pc model_le.bin encode < lines            -> token numbers of each line
    pc model_le.bin val val.bin [sequences]   -> validation loss (teacher forcing)
    pc model_le.bin trace [max_tokens]        -> per step: position -> next token */
 #include <stdio.h>
@@ -25,7 +27,7 @@ static void step(int pos, int token) { if (trace) printf("%3d -> %3d\n", pos, to
 
 int main(int argc, char **argv)
 {
-    if (argc < 3) { fprintf(stderr, "usage: pc model_le.bin generate|val|trace ...\n"); return 2; }
+    if (argc < 3) { fprintf(stderr, "usage: pc model_le.bin generate|ask|encode|val|trace ...\n"); return 2; }
     long n;
     uint8_t *f = read_file(argv[1], &n);
     static int8_t kv[KV_BYTES];
@@ -38,6 +40,22 @@ int main(int argc, char **argv)
         trace = !strcmp(argv[2], "trace");
         engine_story(&m, argc > 3 ? atoi(argv[3]) : SEQ, emit, step);
         if (!trace) putchar('\n');
+        return 0;
+    }
+    if (!strcmp(argv[2], "ask") && argc > 3) {
+        engine_ask(&m, (const uint8_t *)argv[3], (int)strlen(argv[3]));
+        engine_story(&m, SEQ, emit, step);
+        putchar('\n');
+        return 0;
+    }
+    if (!strcmp(argv[2], "encode")) {
+        static char line[1024];
+        while (fgets(line, sizeof line, stdin)) {
+            uint16_t t[SEQ];
+            int i, k = engine_encode(&m, (const uint8_t *)line, (int)strcspn(line, "\n"), t);
+            for (i = 0; i < k; i++) printf("%d ", t[i]);
+            putchar('\n');
+        }
         return 0;
     }
     if (!strcmp(argv[2], "val")) {
