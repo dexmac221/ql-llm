@@ -80,7 +80,10 @@ Read off the screen by dexmac at the end of the run (stock QL, JS ROM, vDrive QL
   cartridge.
 - **Typed questions are not confirmed on the real QL.** One attempt ("Where is the cat?") gave a crc different from the
   expected 1689160379. The text was probably typed with a space before the question mark, which gives another answer on
-  the PC too (crc 2089927020), but the crc shown by the QL was not written down, so this is not verified.
+  the PC too (crc 2089927020), but the crc shown by the QL was not written down, so this is not verified. Repeated in sQLux with
+  the real boot file and the emulated keyboard, alone and right after the default story: with the space 2089927020 every
+  time (3,456 frames = 69.1 s at `--speed 1`), without it 1689160379 (2,167 frames = 43.3 s), both as on the PC
+  (`20261222_question_space_sqlux.png`).
 - The model (parameters, bytes, loss) is in the B3 section below.
 
 ## The complete B3 engine (20 Dec, evening) — sQLux with contention
