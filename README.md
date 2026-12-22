@@ -6,6 +6,7 @@ expansions). The engine uses integer arithmetic only and is **bit-exact** agains
 the story printed by the QL must have the same md5 as the one printed by the PC.
 
 Author: dexmac ([github.com/dexmac221](https://github.com/dexmac221)).
+
 Idea, hardware and tests on the real QL by dexmac; the code was written by Claude Code.
 
 Development log: [`LOG.md`](LOG.md).
