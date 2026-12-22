@@ -5,7 +5,10 @@ stories on an **unexpanded Sinclair QL** (Motorola 68008 at 7.5 MHz, 8-bit data 
 expansions). The engine uses integer arithmetic only and is **bit-exact** against a C reference on the PC:
 the story printed by the QL must have the same md5 as the one printed by the PC.
 
-Author: dexmac ([github.com/dexmac221](https://github.com/dexmac221)). Development log: [`LOG.md`](LOG.md).
+Author: dexmac ([github.com/dexmac221](https://github.com/dexmac221)).
+Idea, hardware and tests on the real QL by dexmac; the code was written by Claude Code.
+
+Development log: [`LOG.md`](LOG.md).
 All measurements and their provenance: [`measurements/RESULTS.md`](measurements/RESULTS.md).
 
 ## Status (22 Dec 2026)
